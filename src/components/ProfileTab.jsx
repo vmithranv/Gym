@@ -657,7 +657,7 @@ export default function ProfileTab({
                 Privacy &amp; Security
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                Protected by HTTPS &amp; Firebase Security Rules
+                Protected by HTTPS &amp; Firebase Security Rules • App v2.0.0
               </span>
             </div>
             <span
