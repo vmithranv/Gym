@@ -114,9 +114,49 @@ export const buildWhatsAppWorkoutShareUrl = ({
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 };
 
-/** Builds an official wa.me share link for the Home Streak card. */
-export const buildWhatsAppStreakShareUrl = (streakDays = 0, totalWorkouts = 0, totalVolumeKg = 0) => {
+/** Builds an official wa.me share link for Today's Exercise Details on Home / Workout screens. */
+export const buildWhatsAppTodayExercisesShareUrl = ({
+  dayName = 'Today',
+  routineName = "Today's Workout",
+  exercises = [],
+  streakDays = 0,
+  isRestDay = false
+} = {}) => {
+  if (isRestDay || !Array.isArray(exercises) || exercises.length === 0) {
+    const text = `🧘 ${dayName} is Rest & Recovery Day on RepKraft! Focus: Hydration, walking & muscle repair • Current Streak: ${streakDays} ${Number(streakDays) === 1 ? 'Day' : 'Days'} 🔥`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }
+
+  const lines = exercises.slice(0, 8).map((ex, idx) => {
+    const sets = ex.targetSets || (Array.isArray(ex.sets) ? ex.sets.length : 2);
+    const reps = ex.defaultReps || (Array.isArray(ex.sets) && ex.sets[0]?.reps) || 10;
+    return `${idx + 1}. ${ex.name} (${sets}×${reps})`;
+  });
+  const extra = exercises.length > 8 ? `\n+${exercises.length - 8} more` : '';
   const daysLabel = Number(streakDays) === 1 ? 'Day' : 'Days';
-  const text = `💪 Crushing my 6-Day PPL routine on RepKraft! Current Streak: ${streakDays} ${daysLabel} 🔥 • ${totalWorkouts} Workouts • ${Number(totalVolumeKg || 0).toLocaleString()} kg lifted!`;
+  const text = `💪 ${dayName}'s RepKraft Workout — ${routineName}:\n${lines.join('\n')}${extra}\n🔥 Streak: ${streakDays} ${daysLabel}`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+};
+
+/** Builds an official wa.me share link for a single exercise from the Exercises Library. */
+export const buildWhatsAppExerciseItemShareUrl = ({
+  name = 'Exercise',
+  body = '',
+  equipment = '',
+  videoUrl = ''
+} = {}) => {
+  const meta = [body, equipment].filter(Boolean).join(' • ');
+  const videoLine = videoUrl ? `\n🎥 Form Tutorial: ${videoUrl}` : '';
+  const text = `🏋️ Check out ${name}${meta ? ` (${meta})` : ''} on RepKraft!${videoLine}`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+};
+
+/** Builds an official wa.me share link for Cardio progress. */
+export const buildWhatsAppCardioShareUrl = ({
+  weeklyMinutes = 0,
+  latestTitle = 'Cardio Session',
+  latestMinutes = 0
+} = {}) => {
+  const text = `❤️ RepKraft Cardio Update: ${weeklyMinutes} mins this week! Latest: ${latestTitle} (${latestMinutes} min) 🏃‍♂️🔥`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 };

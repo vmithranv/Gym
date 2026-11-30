@@ -30,6 +30,7 @@ import { logAnalyticsEvent } from '../utils/analyticsService';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { addSavedReel } from '../utils/reelStorage';
 import { notifyLocalDataMutation } from '../utils/cloudSyncService';
+import { buildWhatsAppTodayExercisesShareUrl } from '../utils/whatsappService';
 
 const DAYS_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -519,6 +520,25 @@ export default function WorkoutTab({
               >
                 <Plus className="w-4 h-4 text-emerald-300" /> Freestyle
               </button>
+              <a
+                href={buildWhatsAppTodayExercisesShareUrl({
+                  dayName: selectedDayName,
+                  routineName: activeSelectedRoutine.name,
+                  exercises: activeSelectedRoutine.exercises || [],
+                  isRestDay: false
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  logAnalyticsEvent('whatsapp_shared', {
+                    surface: 'workout_program',
+                    workoutName: activeSelectedRoutine.name
+                  })
+                }
+                className="py-3.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-98 transition-all"
+              >
+                <span>Share on WhatsApp</span>
+              </a>
             </div>
           )}
         </div>

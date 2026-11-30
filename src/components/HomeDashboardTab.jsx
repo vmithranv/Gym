@@ -18,7 +18,7 @@ import {
 import confetti from 'canvas-confetti';
 import { computeWorkoutVolumeKg, extractWorkoutDateStr, toLocalDateStr } from '../utils/storage';
 import { logAnalyticsEvent } from '../utils/analyticsService';
-import { buildWhatsAppStreakShareUrl } from '../utils/whatsappService';
+import { buildWhatsAppTodayExercisesShareUrl } from '../utils/whatsappService';
 
 export default function HomeDashboardTab({
   workoutHistory = [],
@@ -318,12 +318,19 @@ export default function HomeDashboardTab({
             {streakDays}d
           </span>
           <a
-            href={buildWhatsAppStreakShareUrl(streakDays, totalWorkouts, totalVolumeKg)}
+            href={buildWhatsAppTodayExercisesShareUrl({
+              dayName: todayDayName,
+              routineName: todayRoutine?.name || "Today's Workout",
+              exercises: todayRoutine?.exercises || [],
+              streakDays,
+              isRestDay
+            })}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() =>
               logAnalyticsEvent('whatsapp_shared', {
-                surface: 'home_streak',
+                surface: 'home_today_exercises',
+                workoutName: todayRoutine?.name || todayDayName,
                 streakDays
               })
             }

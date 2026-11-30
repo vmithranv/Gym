@@ -21,6 +21,7 @@ import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { useSavedReels, GENERAL_REELS_KEY } from '../utils/reelStorage';
 import { logAnalyticsEvent } from '../utils/analyticsService';
 import { CLOUD_SYNCED_EVENT, LOCAL_DIRTY_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
+import { buildWhatsAppExerciseItemShareUrl } from '../utils/whatsappService';
 
 // 40+ Pre-populated Gym Exercises categorized by Body & Equipment
 export const ALL_LIBRARY_EXERCISES = [
@@ -629,15 +630,37 @@ export default function ExerciseLibraryTab({ onOpenFormGuide }) {
                   </div>
                 </div>
 
-                {/* Watch Form Guide & YouTube Modal Trigger */}
-                <button
-                  type="button"
-                  onClick={() => onOpenFormGuide(exercise)}
-                  className="px-3 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-[#A3E635] border border-blue-500/20 dark:border-[#A3E635]/30 text-xs font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer shrink-0"
-                >
-                  <PlayCircle className="w-3.5 h-3.5" />
-                  <span>Form</span>
-                </button>
+                {/* Watch Form Guide & Share on WhatsApp */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={buildWhatsAppExerciseItemShareUrl({
+                      name: exercise.name,
+                      body: exercise.body,
+                      equipment: exercise.equipment,
+                      videoUrl: effectiveYtUrl || ytSearchUrl
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      logAnalyticsEvent('whatsapp_shared', {
+                        surface: 'exercise_library',
+                        workoutName: exercise.name
+                      })
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition-all"
+                    title="Share exercise on WhatsApp"
+                  >
+                    <span>Share</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => onOpenFormGuide(exercise)}
+                    className="px-3 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-[#A3E635] border border-blue-500/20 dark:border-[#A3E635]/30 text-xs font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer shrink-0"
+                  >
+                    <PlayCircle className="w-3.5 h-3.5" />
+                    <span>Form</span>
+                  </button>
+                </div>
               </div>
 
               {/* YouTube Form Video URL & Inline Player */}

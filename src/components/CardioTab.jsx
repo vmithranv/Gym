@@ -25,6 +25,7 @@ import confetti from 'canvas-confetti';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { logAnalyticsEvent } from '../utils/analyticsService';
 import { CLOUD_SYNCED_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
+import { buildWhatsAppCardioShareUrl } from '../utils/whatsappService';
 
 // Built-in Web Audio beep sound generator for interval switches and finish
 const playIntervalBeep = (type = 'switch') => {
@@ -359,6 +360,24 @@ export default function CardioTab() {
               {weeklyMinutes} <span className="text-xs font-semibold text-slate-400">mins</span>
             </span>
           </div>
+          <a
+            href={buildWhatsAppCardioShareUrl({
+              weeklyMinutes,
+              latestTitle: cardioLogs[0]?.title || 'Cardio Session',
+              latestMinutes: cardioLogs[0]?.durationMinutes || 0
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() =>
+              logAnalyticsEvent('whatsapp_shared', {
+                surface: 'cardio_summary',
+                workoutName: cardioLogs[0]?.title || 'Cardio'
+              })
+            }
+            className="px-2.5 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-extrabold text-[10px] inline-flex items-center gap-1 shadow-xs active:scale-95 transition-all shrink-0"
+          >
+            <span>Share on WhatsApp</span>
+          </a>
         </div>
 
         <div className="p-3.5 rounded-2xl repkraft-card flex items-center gap-3">
