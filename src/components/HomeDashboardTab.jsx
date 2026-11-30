@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { computeWorkoutVolumeKg, extractWorkoutDateStr, toLocalDateStr } from '../utils/storage';
+import { logAnalyticsEvent } from '../utils/analyticsService';
+import { buildWhatsAppStreakShareUrl } from '../utils/whatsappService';
 
 export default function HomeDashboardTab({
   workoutHistory = [],
@@ -311,9 +313,25 @@ export default function HomeDashboardTab({
           </div>
         </div>
 
-        <span className="px-3 py-1 rounded-full bg-orange-500/20 text-orange-700 dark:text-orange-300 font-mono text-xs font-black shrink-0">
-          {streakDays}d
-        </span>
+        <div className="flex flex-col items-end gap-1.5 shrink-0">
+          <span className="px-3 py-1 rounded-full bg-orange-500/20 text-orange-700 dark:text-orange-300 font-mono text-xs font-black">
+            {streakDays}d
+          </span>
+          <a
+            href={buildWhatsAppStreakShareUrl(streakDays, totalWorkouts, totalVolumeKg)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() =>
+              logAnalyticsEvent('whatsapp_shared', {
+                surface: 'home_streak',
+                streakDays
+              })
+            }
+            className="px-2.5 py-1 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-extrabold text-[10px] flex items-center gap-1 shadow-xs active:scale-95 transition-all"
+          >
+            <span>Share on WhatsApp</span>
+          </a>
+        </div>
       </div>
 
       {/* ─────────────────────────────────────────────────────────────

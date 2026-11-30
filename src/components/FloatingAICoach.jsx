@@ -6,6 +6,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { logAnalyticsEvent } from '../utils/analyticsService';
+import { buildWhatsAppSupportUrl } from '../utils/whatsappService';
 
 // Offline Intelligent AI Coach knowledge base tailored specifically to RepKraft
 const COACH_KNOWLEDGE = [
@@ -208,6 +209,21 @@ export default function FloatingAICoach() {
                 <Send className="w-4 h-4" />
               </button>
             </form>
+            <div className="px-3 pb-3 pt-1 bg-white dark:bg-[#181B20] text-center">
+              <a
+                href={buildWhatsAppSupportUrl('Athlete')}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  logAnalyticsEvent('whatsapp_chat_opened', {
+                    surface: 'ai_coach_drawer'
+                  })
+                }
+                className="inline-flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#128C7E] dark:text-[#25D366] hover:underline"
+              >
+                Need human trainer help? Chat on WhatsApp
+              </a>
+            </div>
           </div>
         </div>
       )}

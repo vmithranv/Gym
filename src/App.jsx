@@ -39,6 +39,7 @@ import {
   markLocalDataDirty,
   syncUserAppDataOnAuth
 } from './utils/cloudSyncService';
+import { fetchSupportWhatsAppFromFirestore } from './utils/whatsappService';
 import { computeWorkoutVolumeKg, toLocalDateStr } from './utils/storage';
 import { Dumbbell, Sun, Moon, LogIn } from 'lucide-react';
 
@@ -219,6 +220,7 @@ export default function App() {
   }, [applySyncedSnapshotToReactState]);
 
   useEffect(() => {
+    fetchSupportWhatsAppFromFirestore();
     const cleanupListeners = initCloudSyncListeners();
     const hydrateTimer = setTimeout(() => {
       markAppHydrated();

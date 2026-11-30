@@ -42,6 +42,7 @@ import {
   setAdminSessionUnlocked,
   verifyAdminPin
 } from '../utils/analyticsService';
+import { getSupportWhatsAppNumber, saveSupportWhatsAppNumber } from '../utils/whatsappService';
 import {
   isFirebaseConfigured,
   loginWithGoogle,
@@ -87,6 +88,10 @@ const formatActivitySentence = (evt) => {
       return `${actor} signed in via ${(d.authProvider || evt.authProvider || 'web').toUpperCase()}`;
     case 'pwa_installed':
       return `${actor} installed RepKraft on ${d.deviceType || evt.deviceLabel || 'their device'} (${d.browser || 'PWA'})`;
+    case 'whatsapp_chat_opened':
+      return `${actor} opened WhatsApp Support (${d.surface || 'app'})`;
+    case 'whatsapp_shared':
+      return `${actor} shared progress on WhatsApp${d.workoutName ? ` (${d.workoutName})` : ''}`;
     case 'app_visit':
       return `${actor} opened RepKraft on ${evt.deviceLabel || (evt.platform === 'android_pwa' ? 'Android PWA' : 'Web')}`;
     default:
@@ -132,6 +137,8 @@ export default function AdminDashboard({ currentUser, onAdminUserAuthenticated, 
   const [newPinSetting, setNewPinSetting] = useState('');
   const [newEmailSetting, setNewEmailSetting] = useState(() => getAdminSecurityConfig().adminEmail || '');
   const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
+  const [supportWhatsappInput, setSupportWhatsappInput] = useState(() => getSupportWhatsAppNumber());
+  const [whatsappSavedMsg, setWhatsappSavedMsg] = useState('');
 
   const refreshAnalytics = useCallback(async () => {
     setLoading(true);
@@ -272,6 +279,20 @@ export default function AdminDashboard({ currentUser, onAdminUserAuthenticated, 
     setNewPinSetting('');
     setSettingsSavedMsg('Admin security preferences updated!');
     setTimeout(() => setSettingsSavedMsg(''), 2500);
+  };
+
+  const handleSaveSupportWhatsapp = async (e) => {
+    e.preventDefault();
+    const res = await saveSupportWhatsAppNumber(supportWhatsappInput, currentUser?.email || '');
+    if (!res.ok) {
+      setWhatsappSavedMsg(res.error || 'Invalid WhatsApp number.');
+      return;
+    }
+    setSupportWhatsappInput(res.whatsappNumber);
+    setWhatsappSavedMsg(
+      res.syncedToCloud ? 'Support WhatsApp saved to Firestore!' : 'Saved locally (cloud sync skipped).'
+    );
+    setTimeout(() => setWhatsappSavedMsg(''), 3000);
   };
 
   const handleSeedDemo = () => {
@@ -686,8 +707,35 @@ export default function AdminDashboard({ currentUser, onAdminUserAuthenticated, 
               </form>
 
               <div className="space-y-2.5 text-xs">
+                <form onSubmit={handleSaveSupportWhatsapp} className="space-y-2 pb-3 border-b border-slate-100 dark:border-[#2D333B]">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                    Support WhatsApp Number (Click-to-Chat)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 919876543210"
+                      value={supportWhatsappInput}
+                      onChange={(e) => setSupportWhatsappInput(e.target.value)}
+                      className="flex-1 px-3 py-2 rounded-xl bg-[#F1F5F9] dark:bg-[#22262E] border border-slate-200 dark:border-[#2D333B] text-xs font-mono"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold text-xs cursor-pointer shrink-0"
+                    >
+                      Save Number
+                    </button>
+                  </div>
+                  {whatsappSavedMsg && (
+                    <span className="text-[11px] font-bold text-emerald-600 dark:text-[#A3E635] block">
+                      {whatsappSavedMsg}
+                    </span>
+                  )}
+                </form>
+
                 <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                  Testing & Sample Multi-User Data
+                  Testing &amp; Sample Multi-User Data
                 </label>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                   All real app visits, workouts, cardio, meals, AI chats, and saved reels are tracked automatically. For multi-user preview testing, you can populate or clear demo entries:

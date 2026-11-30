@@ -18,6 +18,8 @@ import confetti from 'canvas-confetti';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { updateUserDisplayName } from '../utils/authService';
 import { CLOUD_SYNCED_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
+import { buildWhatsAppSupportUrl } from '../utils/whatsappService';
+import { logAnalyticsEvent } from '../utils/analyticsService';
 import {
   getAdminSecurityConfig,
   isAdminEmailMatch,
@@ -537,6 +539,33 @@ export default function ProfileTab({
             </div>
           </div>
         )}
+      </div>
+
+      {/* ─────────────────────────────────────────────────────────────
+          2.5 HELP & FEEDBACK (WHATSAPP SUPPORT)
+         ───────────────────────────────────────────────────────────── */}
+      <div className="bg-white dark:bg-[#181B20] border border-slate-200/80 dark:border-[#2D333B] rounded-3xl p-5 shadow-xs flex items-center justify-between gap-3">
+        <div>
+          <h3 className="font-black text-xs uppercase tracking-wider text-slate-900 dark:text-white">
+            Help &amp; Feedback
+          </h3>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            Need help with your routine or app? Message RepKraft Support directly.
+          </p>
+        </div>
+        <a
+          href={buildWhatsAppSupportUrl(profile.displayName || currentUser?.displayName || 'Athlete')}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() =>
+            logAnalyticsEvent('whatsapp_chat_opened', {
+              surface: 'profile_help'
+            })
+          }
+          className="px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-95 transition-all shrink-0"
+        >
+          <span>Chat on WhatsApp</span>
+        </a>
       </div>
 
       {/* ─────────────────────────────────────────────────────────────

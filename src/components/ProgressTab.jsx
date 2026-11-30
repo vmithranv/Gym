@@ -29,6 +29,8 @@ import {
 } from 'recharts';
 import { MUSCLE_BUILDING_ROADMAP } from '../utils/keralaNutritionPlan';
 import { computeWorkoutVolumeKg, extractWorkoutDateStr, toLocalDateStr } from '../utils/storage';
+import { logAnalyticsEvent } from '../utils/analyticsService';
+import { buildWhatsAppWorkoutShareUrl } from '../utils/whatsappService';
 
 export default function ProgressTab({
   workoutHistory = [],
@@ -516,6 +518,30 @@ export default function ProgressTab({
                         <span className="text-[9px] text-slate-400 block uppercase font-bold">Total Sets</span>
                         <strong className="font-mono">{setCount} sets</strong>
                       </div>
+                    </div>
+
+                    <div className="pt-1 flex justify-end">
+                      <a
+                        href={buildWhatsAppWorkoutShareUrl({
+                          workoutName: session.routineName || session.name || 'Workout',
+                          exerciseCount: exCount,
+                          totalVolumeKg: volume,
+                          streakDays: currentStreak
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          logAnalyticsEvent('whatsapp_shared', {
+                            surface: 'workout_summary',
+                            workoutName: session.routineName || session.name || 'Workout',
+                            totalVolume: Number(volume) || 0,
+                            streakDays: currentStreak
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-extrabold text-[11px] inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+                      >
+                        <span>Share on WhatsApp</span>
+                      </a>
                     </div>
                   </div>
                 );
