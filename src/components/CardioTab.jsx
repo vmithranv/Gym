@@ -24,6 +24,7 @@ import {
 import confetti from 'canvas-confetti';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { logAnalyticsEvent } from '../utils/analyticsService';
+import { CLOUD_SYNCED_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
 
 // Built-in Web Audio beep sound generator for interval switches and finish
 const playIntervalBeep = (type = 'switch') => {
@@ -170,6 +171,14 @@ export default function CardioTab() {
     ])
   );
 
+  useEffect(() => {
+    const syncCardio = () => {
+      setCardioLogs(loadFromStorage('cardio_logs', []));
+    };
+    window.addEventListener(CLOUD_SYNCED_EVENT, syncCardio);
+    return () => window.removeEventListener(CLOUD_SYNCED_EVENT, syncCardio);
+  }, []);
+
   // Manual Quick Log State
   const [showQuickLogModal, setShowQuickLogModal] = useState(false);
   const [manualTitle, setManualTitle] = useState('Incline Treadmill Walk');
@@ -213,6 +222,7 @@ export default function CardioTab() {
               const updatedLogs = [newLog, ...cardioLogs];
               setCardioLogs(updatedLogs);
               saveToStorage('cardio_logs', updatedLogs);
+              notifyLocalDataMutation();
               logAnalyticsEvent('cardio_logged', {
                 title: newLog.title,
                 durationMinutes: newLog.durationMinutes,
@@ -261,6 +271,7 @@ export default function CardioTab() {
     const updated = [newLog, ...cardioLogs];
     setCardioLogs(updated);
     saveToStorage('cardio_logs', updated);
+    notifyLocalDataMutation();
     logAnalyticsEvent('cardio_logged', {
       title: newLog.title,
       durationMinutes: newLog.durationMinutes,
@@ -273,6 +284,7 @@ export default function CardioTab() {
     const updated = cardioLogs.filter((l) => l.id !== id);
     setCardioLogs(updated);
     saveToStorage('cardio_logs', updated);
+    notifyLocalDataMutation();
   };
 
   // Calculate total minutes this week

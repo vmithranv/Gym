@@ -37,6 +37,33 @@ rules_version = '2';
 //   - aiQuestionsCount: number (optional, 0..1000000, non-decreasing on update)
 //   - reelsSavedCount: number (optional, 0..1000000, non-decreasing on update)
 //
+// Collection: users/{userId}/app_data
+// Document ID: state (only `docId == 'state'` is allowed on create/update)
+// Written via: `setDoc(doc(db, 'users', uid, 'app_data', 'state'), payload)`
+// Per-user cloud-synced app state for authenticated owners (Google, Email, or Firebase Anonymous Auth);
+// readable by owner or verified Admin, writable only by owning authenticated user, never deletable.
+// Fields:
+//   - uid: string (required, immutable, must equal userId, 1..128 chars)
+//   - updatedAt: string (required, ISO-8601 date string, 20..40 chars)
+//   - updatedAtMs: number (required, > 0 && <= 9999999999999)
+//   - serverUpdatedAt: timestamp (required, must equal request.time via serverTimestamp())
+//   - routines: list (optional, <= 50 items)
+//   - routinesVersion: string (optional, 0..64 chars)
+//   - customLibraryExercises: list (optional, <= 500 items)
+//   - savedReelLinks: map (optional, <= 1000 keys)
+//   - records: map (optional, <= 1000 keys)
+//   - progression: map (optional, <= 1000 keys)
+//   - workoutHistory: list (optional, <= 500 items)
+//   - activeSession: map | null (optional, <= 100 keys when map)
+//   - exerciseGuideCompleted: map (optional, <= 5000 keys)
+//   - exerciseCustomMedia: map (optional, <= 1000 keys)
+//   - cardioLogs: list (optional, <= 500 items)
+//   - weightHistory: list (optional, <= 500 items)
+//   - nutrition: map (optional, <= 5000 keys)
+//   - customFoodLibrary: list (optional, <= 500 items)
+//   - completedDailyHabits: map (optional, <= 5000 keys)
+//   - profileData: map (optional, <= 100 keys)
+//
 // Collection: activity_logs
 // Document ID: {logId} (auto-generated via `addDoc`)
 // Append-only telemetry for app users; read/update/delete restricted to verified Admin.
@@ -180,6 +207,18 @@ service cloud.firestore {
         || (details[field] is number && details[field] >= 0 && details[field] <= maxVal);
     }
 
+    // Validate optional list field with upper element limit
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data)
+        || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    // Validate optional map field with upper key count limit
+    function isValidOptionalMap(data, field, maxKeys) {
+      return !(field in data)
+        || (data[field] is map && data[field].size() <= maxKeys);
+    }
+
     // ===============================================================
     // Domain Validators
     // ===============================================================
@@ -285,6 +324,63 @@ service cloud.firestore {
         && resource.data.authProvider == 'guest'
         && ('createdAt' in resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    function isValidAppDataState(data, userId) {
+      let requiredFields = [
+        'uid',
+        'updatedAt',
+        'updatedAtMs',
+        'serverUpdatedAt'
+      ];
+      let allowedFields = [
+        'uid',
+        'updatedAt',
+        'updatedAtMs',
+        'serverUpdatedAt',
+        'routines',
+        'routinesVersion',
+        'customLibraryExercises',
+        'savedReelLinks',
+        'records',
+        'progression',
+        'workoutHistory',
+        'activeSession',
+        'exerciseGuideCompleted',
+        'exerciseCustomMedia',
+        'cardioLogs',
+        'weightHistory',
+        'nutrition',
+        'customFoodLibrary',
+        'completedDailyHabits',
+        'profileData'
+      ];
+      return hasRequiredFields(data, requiredFields)
+        && hasOnlyAllowedFields(data, allowedFields)
+        && validStringLength(data.uid, 1, 128)
+        && data.uid == userId
+        && isValidDateString(data.updatedAt)
+        && data.updatedAtMs is number
+        && data.updatedAtMs > 0
+        && data.updatedAtMs <= 9999999999999
+        && data.serverUpdatedAt is timestamp
+        && data.serverUpdatedAt == request.time
+        && isValidOptionalList(data, 'routines', 50)
+        && (!('routinesVersion' in data) || validStringLength(data.routinesVersion, 0, 64))
+        && isValidOptionalList(data, 'customLibraryExercises', 500)
+        && isValidOptionalMap(data, 'savedReelLinks', 1000)
+        && isValidOptionalMap(data, 'records', 1000)
+        && isValidOptionalMap(data, 'progression', 1000)
+        && isValidOptionalList(data, 'workoutHistory', 500)
+        && (!('activeSession' in data) || data.activeSession == null || (data.activeSession is map && data.activeSession.size() <= 100))
+        && isValidOptionalMap(data, 'exerciseGuideCompleted', 5000)
+        && isValidOptionalMap(data, 'exerciseCustomMedia', 1000)
+        && isValidOptionalList(data, 'cardioLogs', 500)
+        && isValidOptionalList(data, 'weightHistory', 500)
+        && isValidOptionalMap(data, 'nutrition', 5000)
+        && isValidOptionalList(data, 'customFoodLibrary', 500)
+        && isValidOptionalMap(data, 'completedDailyHabits', 5000)
+        && isValidOptionalMap(data, 'profileData', 100);
     }
 
     function isValidActivityDetails(details) {
@@ -418,6 +514,23 @@ service cloud.firestore {
         && areUserCountersNonDecreasing()
         && (canUpdateOwnUserDoc(userId) || canUpdateGuestUserDoc(userId));
       allow delete: if isAdmin();
+    }
+
+    // Per-user cloud app state subcollection:
+    // - Only docId == 'state' is permitted on create/update
+    // - Verified Admin or owning authenticated user (including Anonymous Auth) may read
+    // - Owning authenticated user may create/update when schema validation passes
+    // - Never deletable from client SDKs
+    match /users/{userId}/app_data/{docId} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow create: if isOwner(userId)
+        && docId == 'state'
+        && isValidAppDataState(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && docId == 'state'
+        && isValidAppDataState(request.resource.data, userId)
+        && uidNotModified();
+      allow delete: if false;
     }
 
     // Activity logs collection:

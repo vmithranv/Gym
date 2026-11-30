@@ -286,11 +286,12 @@ export default function AuthModal({ onAuthSuccess, onClose, isUpgrade = false })
           )}
 
           {/* Divider */}
-          <div className="relative flex items-center justify-center my-2">
-            <div className="border-t border-slate-200 dark:border-[#2D333B] w-full" />
-            <span className="bg-white dark:bg-[#181B20] px-3 text-[10px] font-black uppercase text-slate-400 shrink-0">
+          <div className="flex items-center gap-2 my-2">
+            <div className="flex-1 border-t border-slate-200 dark:border-[#2D333B]" />
+            <span className="bg-white dark:bg-[#181B20] px-2 text-[10px] font-black uppercase text-slate-400 shrink-0">
               or use email
             </span>
+            <div className="flex-1 border-t border-slate-200 dark:border-[#2D333B]" />
           </div>
 
           {/* Login / Sign Up Tabs */}

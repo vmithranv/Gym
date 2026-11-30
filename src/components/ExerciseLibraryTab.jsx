@@ -20,6 +20,7 @@ import ExerciseAnimation from './ExerciseAnimation';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { useSavedReels, GENERAL_REELS_KEY } from '../utils/reelStorage';
 import { logAnalyticsEvent } from '../utils/analyticsService';
+import { CLOUD_SYNCED_EVENT, LOCAL_DIRTY_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
 
 // 40+ Pre-populated Gym Exercises categorized by Body & Equipment
 export const ALL_LIBRARY_EXERCISES = [
@@ -105,6 +106,20 @@ export default function ExerciseLibraryTab({ onOpenFormGuide }) {
   const [customExercises, setCustomExercises] = useState(() =>
     loadFromStorage('user_custom_library_exercises', [])
   );
+
+  useEffect(() => {
+    const syncCustomExercises = () => {
+      setCustomExercises(loadFromStorage('user_custom_library_exercises', []));
+    };
+    window.addEventListener(CLOUD_SYNCED_EVENT, syncCustomExercises);
+    window.addEventListener(LOCAL_DIRTY_EVENT, syncCustomExercises);
+    window.addEventListener('storage', syncCustomExercises);
+    return () => {
+      window.removeEventListener(CLOUD_SYNCED_EVENT, syncCustomExercises);
+      window.removeEventListener(LOCAL_DIRTY_EVENT, syncCustomExercises);
+      window.removeEventListener('storage', syncCustomExercises);
+    };
+  }, []);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newExName, setNewExName] = useState('');
   const [newExBody, setNewExBody] = useState('Chest');
@@ -164,6 +179,7 @@ export default function ExerciseLibraryTab({ onOpenFormGuide }) {
     const updated = [newEx, ...customExercises];
     setCustomExercises(updated);
     saveToStorage('user_custom_library_exercises', updated);
+    notifyLocalDataMutation();
     setNewExName('');
     setNewExVideoUrl('');
     setNewExError('');
@@ -208,7 +224,7 @@ export default function ExerciseLibraryTab({ onOpenFormGuide }) {
   }, [allReels, searchQuery]);
 
   return (
-    <div className="space-y-4 pb-32 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-40 animate-in fade-in duration-200">
       {/* Signature Hero Header Banner */}
       <div className="relative overflow-hidden rounded-2xl hero-gradient text-white p-5 shadow-xl border border-teal-500/20">
         <div className="absolute top-0 right-0 w-44 h-44 bg-white/10 rounded-full blur-3xl pointer-events-none" />
@@ -264,23 +280,36 @@ export default function ExerciseLibraryTab({ onOpenFormGuide }) {
         </button>
       </div>
 
-      {/* Search Input Bar */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-        <input
-          type="text"
-          placeholder={showReelsVault ? 'Search saved YouTube videos & reels...' : 'Search exercises by name...'}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-[#F1F5F9] dark:bg-[#22262E] text-slate-900 dark:text-white border border-slate-200/80 dark:border-[#2D333B] text-xs font-medium shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500"
-        />
-        {searchQuery && (
+      {/* Search Input & Non-Overlapping Add Exercise Bar */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <input
+            type="text"
+            placeholder={showReelsVault ? 'Search saved YouTube videos & reels...' : 'Search exercises by name...'}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-[#F1F5F9] dark:bg-[#22262E] text-slate-900 dark:text-white border border-slate-200/80 dark:border-[#2D333B] text-xs font-medium shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {!showReelsVault && (
           <button
             type="button"
-            onClick={() => setSearchQuery('')}
-            className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+            onClick={() => setShowAddModal(true)}
+            className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-[#A3E635] dark:to-lime-400 text-white dark:text-black font-extrabold text-xs flex items-center gap-1 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer shrink-0"
+            title="Add Custom Exercise"
           >
-            <X className="w-4 h-4" />
+            <Plus className="w-4 h-4 stroke-[2.75]" />
+            <span>Add</span>
           </button>
         )}
       </div>
@@ -681,15 +710,6 @@ export default function ExerciseLibraryTab({ onOpenFormGuide }) {
       </div>
         </>
       )}
-
-      {/* Floating Plus Button to Add Custom Exercise */}
-      <button
-        onClick={() => setShowAddModal(true)}
-        className="fixed right-4 bottom-40 z-30 w-12 h-12 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-[#A3E635] dark:to-lime-400 text-white dark:text-black flex items-center justify-center shadow-xl active:scale-95 transition-all cursor-pointer"
-        title="Add Custom Exercise"
-      >
-        <Plus className="w-6 h-6 stroke-[3]" />
-      </button>
 
       {/* Add Custom Exercise Modal */}
       {showAddModal && (

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   DEFAULT_ROUTINES,
   INITIAL_PREVIOUS_RECORDS,
@@ -31,6 +31,14 @@ import {
   reconcileDeviceAnalytics,
   upsertAnalyticsUser
 } from './utils/analyticsService';
+import {
+  CLOUD_SYNCED_EVENT,
+  flushPendingCloudSync,
+  initCloudSyncListeners,
+  markAppHydrated,
+  markLocalDataDirty,
+  syncUserAppDataOnAuth
+} from './utils/cloudSyncService';
 import { computeWorkoutVolumeKg, toLocalDateStr } from './utils/storage';
 import { Dumbbell, Sun, Moon, LogIn } from 'lucide-react';
 
@@ -38,6 +46,21 @@ const isAdminRoutePath = () => {
   if (typeof window === 'undefined') return false;
   const path = window.location.pathname.toLowerCase();
   return path === '/admin' || path === '/admin/' || window.location.hash === '#admin';
+};
+
+const persistStateIfChanged = (key, data, isMounted, user) => {
+  try {
+    const prevRaw = localStorage.getItem(`ironpulse_${key}`);
+    const nextRaw = JSON.stringify(data);
+    if (prevRaw === nextRaw) return false;
+  } catch {
+    // Fallback to direct save
+  }
+  const saved = saveToStorage(key, data);
+  if (saved && isMounted) {
+    markLocalDataDirty(user);
+  }
+  return saved;
 };
 
 export default function App() {
@@ -96,51 +119,13 @@ export default function App() {
     return () => window.removeEventListener('appinstalled', handleAppInstalled);
   }, []);
 
-  // Sync Firebase OAuth redirects & active Firebase auth state cleanly on startup
+  const lastLoginLoggedRef = useRef({ uid: null, ts: 0 });
+  const hasMountedDataEffectsRef = useRef(false);
+  const currentUserRef = useRef(currentUser);
+
   useEffect(() => {
-    const unsubscribe = initAuthListener((syncedUser) => {
-      if (syncedUser) {
-        const { mergedFromGuestUid, ...cleanUser } = syncedUser;
-        mergeGuestIntoUserAnalytics(cleanUser, mergedFromGuestUid);
-        setCurrentUser(cleanUser);
-        persistUser(cleanUser);
-        setShowAuthModal(false);
-        setIsUpgradeAuth(false);
-        logAnalyticsEvent('user_login', { authProvider: cleanUser.provider }, cleanUser);
-      }
-    });
-    return () => {
-      if (typeof unsubscribe === 'function') unsubscribe();
-    };
-  }, []);
-
-  const handleAuthSuccess = (user) => {
-    const { mergedFromGuestUid, ...cleanUser } = user || {};
-    if (cleanUser && !cleanUser.isGuest) {
-      mergeGuestIntoUserAnalytics(cleanUser, mergedFromGuestUid);
-    }
-    setCurrentUser(cleanUser);
-    persistUser(cleanUser);
-    setShowAuthModal(false);
-    setIsUpgradeAuth(false);
-    logAnalyticsEvent(
-      'user_login',
-      { authProvider: cleanUser?.isGuest ? 'guest' : cleanUser?.provider || 'email' },
-      cleanUser
-    );
-  };
-
-  const handleLogout = async () => {
-    await logoutUser();
-    setCurrentUser(null);
-    setShowAuthModal(true);
-    setIsUpgradeAuth(false);
-  };
-
-  const handleOpenUpgradeAuth = () => {
-    setIsUpgradeAuth(true);
-    setShowAuthModal(true);
-  };
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
 
   // Theme Mode: 'light' or 'dark' (Default to colorful vibrant light mode)
   const [theme, setTheme] = useState(() => {
@@ -192,34 +177,160 @@ export default function App() {
     loadFromStorage('active_session', null)
   );
 
-  // Sync state to localStorage
+  const applySyncedSnapshotToReactState = useCallback((snapshot) => {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    if (Array.isArray(snapshot.routines) && snapshot.routines.length > 0) {
+      setRoutines(snapshot.routines);
+    }
+    if (snapshot.records && typeof snapshot.records === 'object') {
+      setRecords(snapshot.records);
+    }
+    if (snapshot.progression && typeof snapshot.progression === 'object') {
+      setProgressionData(snapshot.progression);
+    }
+    if (Array.isArray(snapshot.weightHistory)) {
+      setWeightHistory(snapshot.weightHistory);
+    }
+    if (snapshot.nutrition && typeof snapshot.nutrition === 'object') {
+      setNutritionData(snapshot.nutrition);
+    }
+    if (Array.isArray(snapshot.workoutHistory)) {
+      setWorkoutHistory(snapshot.workoutHistory);
+    }
+    setActiveSession(snapshot.activeSession || null);
+  }, []);
+
+  const runCloudSyncForUser = useCallback(async (userObj, mergedFromGuestUid = null) => {
+    if (!userObj?.uid) return;
+    const synced = await syncUserAppDataOnAuth(userObj, {
+      mergedFromGuestUid,
+      defaults: {
+        routines: DEFAULT_ROUTINES,
+        records: INITIAL_PREVIOUS_RECORDS,
+        progression: INITIAL_STRENGTH_PROGRESSION,
+        weightHistory: INITIAL_BODY_WEIGHT_HISTORY,
+        nutrition: INITIAL_NUTRITION_DATA,
+        workoutHistory: []
+      }
+    });
+    if (synced) {
+      applySyncedSnapshotToReactState(synced);
+    }
+  }, [applySyncedSnapshotToReactState]);
+
   useEffect(() => {
-    saveToStorage('routines', routines);
+    const cleanupListeners = initCloudSyncListeners();
+    const hydrateTimer = setTimeout(() => {
+      markAppHydrated();
+    }, 50);
+
+    const handleCloudSyncedEvent = (ev) => {
+      if (ev?.detail) {
+        applySyncedSnapshotToReactState(ev.detail);
+      }
+    };
+    window.addEventListener(CLOUD_SYNCED_EVENT, handleCloudSyncedEvent);
+
+    return () => {
+      clearTimeout(hydrateTimer);
+      if (typeof cleanupListeners === 'function') cleanupListeners();
+      window.removeEventListener(CLOUD_SYNCED_EVENT, handleCloudSyncedEvent);
+    };
+  }, [applySyncedSnapshotToReactState]);
+
+  // Sync Firebase OAuth redirects & active Firebase auth state cleanly on startup
+  useEffect(() => {
+    const unsubscribe = initAuthListener((syncedUser) => {
+      if (syncedUser) {
+        const { mergedFromGuestUid, ...cleanUser } = syncedUser;
+        mergeGuestIntoUserAnalytics(cleanUser, mergedFromGuestUid);
+        setCurrentUser(cleanUser);
+        persistUser(cleanUser);
+        setShowAuthModal(false);
+        setIsUpgradeAuth(false);
+        runCloudSyncForUser(cleanUser, mergedFromGuestUid);
+        const now = Date.now();
+        if (lastLoginLoggedRef.current.uid !== cleanUser.uid || now - lastLoginLoggedRef.current.ts > 4000) {
+          lastLoginLoggedRef.current = { uid: cleanUser.uid, ts: now };
+          logAnalyticsEvent('user_login', { authProvider: cleanUser.provider }, cleanUser);
+        }
+      }
+    });
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [runCloudSyncForUser]);
+
+  const handleAuthSuccess = (user) => {
+    const { mergedFromGuestUid, ...cleanUser } = user || {};
+    if (cleanUser && !cleanUser.isGuest) {
+      mergeGuestIntoUserAnalytics(cleanUser, mergedFromGuestUid);
+    }
+    setCurrentUser(cleanUser);
+    persistUser(cleanUser);
+    setShowAuthModal(false);
+    setIsUpgradeAuth(false);
+    runCloudSyncForUser(cleanUser, mergedFromGuestUid);
+    const now = Date.now();
+    if (lastLoginLoggedRef.current.uid !== cleanUser?.uid || now - lastLoginLoggedRef.current.ts > 4000) {
+      lastLoginLoggedRef.current = { uid: cleanUser?.uid, ts: now };
+      logAnalyticsEvent(
+        'user_login',
+        { authProvider: cleanUser?.isGuest ? 'guest' : cleanUser?.provider || 'email' },
+        cleanUser
+      );
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await flushPendingCloudSync(currentUser);
+    } catch (err) {
+      console.warn('Pre-logout cloud sync flush warning:', err);
+    }
+    await logoutUser();
+    setCurrentUser(null);
+    setShowAuthModal(true);
+    setIsUpgradeAuth(false);
+  };
+
+  const handleOpenUpgradeAuth = () => {
+    setIsUpgradeAuth(true);
+    setShowAuthModal(true);
+  };
+
+  // Sync state to localStorage & mark cloud sync dirty only when values actually change
+  useEffect(() => {
+    persistStateIfChanged('routines', routines, hasMountedDataEffectsRef.current, currentUserRef.current);
   }, [routines]);
 
   useEffect(() => {
-    saveToStorage('records', records);
+    persistStateIfChanged('records', records, hasMountedDataEffectsRef.current, currentUserRef.current);
   }, [records]);
 
   useEffect(() => {
-    saveToStorage('progression', progressionData);
+    persistStateIfChanged('progression', progressionData, hasMountedDataEffectsRef.current, currentUserRef.current);
   }, [progressionData]);
 
   useEffect(() => {
-    saveToStorage('weight_history', weightHistory);
+    persistStateIfChanged('weight_history', weightHistory, hasMountedDataEffectsRef.current, currentUserRef.current);
   }, [weightHistory]);
 
   useEffect(() => {
-    saveToStorage('nutrition', nutritionData);
+    persistStateIfChanged('nutrition', nutritionData, hasMountedDataEffectsRef.current, currentUserRef.current);
   }, [nutritionData]);
 
   useEffect(() => {
-    saveToStorage('workout_history', workoutHistory);
+    persistStateIfChanged('workout_history', workoutHistory, hasMountedDataEffectsRef.current, currentUserRef.current);
   }, [workoutHistory]);
 
   useEffect(() => {
-    saveToStorage('active_session', activeSession);
+    persistStateIfChanged('active_session', activeSession, hasMountedDataEffectsRef.current, currentUserRef.current);
   }, [activeSession]);
+
+  useEffect(() => {
+    hasMountedDataEffectsRef.current = true;
+  }, []);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));

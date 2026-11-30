@@ -52,6 +52,16 @@ class ErrorBoundary extends Component {
   }
 }
 
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  let refreshingForSwUpdate = false;
+  const hadActiveController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadActiveController || refreshingForSwUpdate) return;
+    refreshingForSwUpdate = true;
+    window.location.reload();
+  });
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>

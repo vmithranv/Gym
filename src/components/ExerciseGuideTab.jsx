@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Layers,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
 import AnatomicalMuscleVisual from './AnatomicalMuscleVisual';
 import AnatomicalExerciseCard from './AnatomicalExerciseCard';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
+import { CLOUD_SYNCED_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
 
 export default function ExerciseGuideTab({ routines = [], onOpenFormGuide }) {
   // Filter bar state: 'All', 'push', 'pull', 'legs'
@@ -28,6 +29,15 @@ export default function ExerciseGuideTab({ routines = [], onOpenFormGuide }) {
   const [customMediaMap, setCustomMediaMap] = useState(() =>
     loadFromStorage('exercise_custom_media', {})
   );
+
+  useEffect(() => {
+    const syncGuides = () => {
+      setCompletedMap(loadFromStorage('exercise_guide_completed', {}));
+      setCustomMediaMap(loadFromStorage('exercise_custom_media', {}));
+    };
+    window.addEventListener(CLOUD_SYNCED_EVENT, syncGuides);
+    return () => window.removeEventListener(CLOUD_SYNCED_EVENT, syncGuides);
+  }, []);
 
   const filterOptions = [
     { id: 'All', label: 'All Exercises', desc: 'Full 6-Day PPL Routine' },
@@ -79,6 +89,7 @@ export default function ExerciseGuideTab({ routines = [], onOpenFormGuide }) {
     };
     setCompletedMap(updated);
     saveToStorage('exercise_guide_completed', updated);
+    notifyLocalDataMutation();
   };
 
   const handleSaveCustomMedia = (exerciseName, mediaUrlOrBase64) => {
@@ -88,6 +99,7 @@ export default function ExerciseGuideTab({ routines = [], onOpenFormGuide }) {
     };
     setCustomMediaMap(updated);
     saveToStorage('exercise_custom_media', updated);
+    notifyLocalDataMutation();
   };
 
   const completedCount = displayExercises.filter((e) => todayCompleted[e.name]).length;

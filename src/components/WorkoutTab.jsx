@@ -27,6 +27,9 @@ import {
   getExerciseRecommendedRest
 } from '../utils/exerciseData';
 import { logAnalyticsEvent } from '../utils/analyticsService';
+import { loadFromStorage, saveToStorage } from '../utils/storage';
+import { addSavedReel } from '../utils/reelStorage';
+import { notifyLocalDataMutation } from '../utils/cloudSyncService';
 
 const DAYS_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -231,12 +234,14 @@ export default function WorkoutTab({
     e.preventDefault();
     if (!customExerciseName.trim()) return;
 
+    const cleanName = customExerciseName.trim();
+    const cleanVideo = customVideoUrl.trim();
     const newEx = {
       id: `ex-custom-${Date.now()}`,
-      name: customExerciseName.trim(),
+      name: cleanName,
       muscleGroup: customMuscleGroup,
-      customVideoUrl: customVideoUrl.trim(),
-      restSeconds: getExerciseRecommendedRest(customExerciseName.trim()),
+      customVideoUrl: cleanVideo,
+      restSeconds: getExerciseRecommendedRest(cleanName),
       sets: [
         { setNumber: 1, weight: 40, reps: 10, completed: false, isPr: false },
         { setNumber: 2, weight: 40, reps: 10, completed: false, isPr: false }
@@ -247,6 +252,26 @@ export default function WorkoutTab({
       ...activeSession,
       exercises: [...(activeSession.exercises || []), newEx]
     });
+
+    // Also persist custom exercise & tutorial link to the Exercise Library so they stay saved across sessions
+    const existingCustom = loadFromStorage('user_custom_library_exercises', []);
+    if (!existingCustom.some((ex) => (ex.name || '').trim().toLowerCase() === cleanName.toLowerCase())) {
+      const libraryEntry = {
+        id: `custom-${Date.now()}`,
+        name: cleanName,
+        body: customMuscleGroup === 'Other' ? 'Core' : customMuscleGroup,
+        equipment: 'Dumbbell',
+        targetSets: 2,
+        defaultReps: 10,
+        restSeconds: newEx.restSeconds,
+        ...(cleanVideo ? { customVideoUrl: cleanVideo } : {})
+      };
+      saveToStorage('user_custom_library_exercises', [libraryEntry, ...existingCustom]);
+    }
+    if (cleanVideo) {
+      addSavedReel(cleanName, cleanVideo, `${cleanName} Tutorial`);
+    }
+    notifyLocalDataMutation();
 
     setCustomExerciseName('');
     setCustomVideoUrl('');

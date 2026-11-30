@@ -110,14 +110,14 @@ export default function FloatingAICoach() {
 
   return (
     <>
-      {/* Floating Action Button (Bottom Right) */}
+      {/* Floating Action Button (Bottom Right, compact offset above BottomNav) */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed right-4 bottom-20 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 transition-all cursor-pointer border-2 border-white/20"
+        className="fixed right-3 bottom-[70px] z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer border-2 border-white/20"
         title="RepKraft AI Coach"
       >
-        <Bot className="w-6 h-6 stroke-[2.5]" />
-        <span className="w-3 h-3 rounded-full bg-emerald-400 absolute top-0.5 right-0.5 ring-2 ring-white animate-pulse" />
+        <Bot className="w-5 h-5 stroke-[2.5]" />
+        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 absolute top-0.5 right-0.5 ring-2 ring-white animate-pulse" />
       </button>
 
       {/* Slide-Up Chat Drawer Modal */}

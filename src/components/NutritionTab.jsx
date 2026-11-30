@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   UtensilsCrossed,
   Plus,
@@ -27,6 +27,7 @@ import {
 } from '../utils/keralaNutritionPlan';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { logAnalyticsEvent } from '../utils/analyticsService';
+import { CLOUD_SYNCED_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
 
 export default function NutritionTab({ nutritionData, onUpdateNutrition }) {
   // Modal states
@@ -48,6 +49,15 @@ export default function NutritionTab({ nutritionData, onUpdateNutrition }) {
   const [customFoods, setCustomFoods] = useState(() =>
     loadFromStorage('custom_food_library', [])
   );
+
+  useEffect(() => {
+    const syncNutritionLocal = () => {
+      setCompletedHabits(loadFromStorage('completed_daily_habits', {}));
+      setCustomFoods(loadFromStorage('custom_food_library', []));
+    };
+    window.addEventListener(CLOUD_SYNCED_EVENT, syncNutritionLocal);
+    return () => window.removeEventListener(CLOUD_SYNCED_EVENT, syncNutritionLocal);
+  }, []);
 
   // New Custom Food Form State
   const [newFoodName, setNewFoodName] = useState('');
@@ -129,6 +139,7 @@ export default function NutritionTab({ nutritionData, onUpdateNutrition }) {
     };
     setCompletedHabits(updated);
     saveToStorage('completed_daily_habits', updated);
+    notifyLocalDataMutation();
   };
 
   const todayKey = new Date().toISOString().split('T')[0];
@@ -213,6 +224,7 @@ export default function NutritionTab({ nutritionData, onUpdateNutrition }) {
     const updated = [newFoodItem, ...customFoods];
     setCustomFoods(updated);
     saveToStorage('custom_food_library', updated);
+    notifyLocalDataMutation();
 
     handleQuickLogFood(newFoodItem, 1);
 

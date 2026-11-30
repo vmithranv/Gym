@@ -541,5 +541,6 @@ export const logoutUser = async () => {
       console.warn('Sign out error:', e);
     }
   }
+  localStorage.removeItem(`ironpulse_${AUTH_STORAGE_KEY}`);
   localStorage.removeItem(AUTH_STORAGE_KEY);
 };

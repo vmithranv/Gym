@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User,
   LogOut,
@@ -17,6 +17,7 @@ import {
 import confetti from 'canvas-confetti';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { updateUserDisplayName } from '../utils/authService';
+import { CLOUD_SYNCED_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
 import {
   getAdminSecurityConfig,
   isAdminEmailMatch,
@@ -64,12 +65,25 @@ export default function ProfileTab({
   const [phoneInput, setPhoneInput] = useState(() => profile.phone || '');
   const [phoneSavedNotice, setPhoneSavedNotice] = useState(false);
 
+  useEffect(() => {
+    const syncProfileFromCloud = () => {
+      const reloaded = loadFromStorage('repkraft_user_profile_data', null);
+      if (reloaded && typeof reloaded === 'object') {
+        setProfile((prev) => ({ ...prev, ...reloaded }));
+        setPhoneInput(reloaded.phone || '');
+      }
+    };
+    window.addEventListener(CLOUD_SYNCED_EVENT, syncProfileFromCloud);
+    return () => window.removeEventListener(CLOUD_SYNCED_EVENT, syncProfileFromCloud);
+  }, []);
+
   const handleSavePhoneQuick = (e) => {
     e.preventDefault();
     const cleanPhone = (phoneInput || '').trim().slice(0, 32);
     const updatedProfile = { ...profile, phone: cleanPhone };
     setProfile(updatedProfile);
     saveToStorage('repkraft_user_profile_data', updatedProfile);
+    notifyLocalDataMutation();
     upsertAnalyticsUser(currentUser, { phone: cleanPhone });
     setPhoneSavedNotice(true);
     setTimeout(() => setPhoneSavedNotice(false), 2500);
@@ -83,6 +97,7 @@ export default function ProfileTab({
     setProfile(updatedProfile);
     setPhoneInput(cleanPhone);
     saveToStorage('repkraft_user_profile_data', updatedProfile);
+    notifyLocalDataMutation();
 
     const parsedWeight = parseFloat(profile.weightKg);
     if (onAddBodyWeight && !Number.isNaN(parsedWeight) && parsedWeight > 0 && parsedWeight !== Number(latestWeightVal)) {
@@ -128,6 +143,7 @@ export default function ProfileTab({
         if (parsed.savedReelLinks && typeof parsed.savedReelLinks === 'object') {
           saveToStorage('saved_reel_links', parsed.savedReelLinks);
         }
+        notifyLocalDataMutation();
         alert('Backup restored successfully! Refreshing app data...');
         window.location.reload();
       } catch {
@@ -175,7 +191,7 @@ export default function ProfileTab({
       (!adminConfig.hasEnvAdminEmail && !adminConfig.adminEmail && currentUser && !currentUser.isGuest));
 
   return (
-    <div className="space-y-4 pb-32 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-40 animate-in fade-in duration-200">
       {/* Signature Hero Header Banner */}
       <div className="relative overflow-hidden rounded-2xl hero-gradient text-white p-5 shadow-xl border border-teal-500/20">
         <div className="absolute top-0 right-0 w-44 h-44 bg-white/10 rounded-full blur-3xl pointer-events-none" />
