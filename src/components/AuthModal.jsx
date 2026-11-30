@@ -10,8 +10,10 @@ import {
   Eye,
   EyeOff,
   Info,
-  X
+  X,
+  ShieldCheck
 } from 'lucide-react';
+import PrivacyPolicyModal from './PrivacyPolicyModal';
 import {
   loginWithGoogle,
   loginWithLocalGoogleProfile,
@@ -39,6 +41,8 @@ export default function AuthModal({ onAuthSuccess, onClose, isUpgrade = false })
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
   const clearMessages = () => {
     setErrorMsg('');
@@ -120,6 +124,11 @@ export default function AuthModal({ onAuthSuccess, onClose, isUpgrade = false })
         const user = await loginWithEmail(cleanEmail, password);
         onAuthSuccess(user);
       } else if (tab === 'signup') {
+        if (!privacyConsent) {
+          setErrorMsg('Please accept the Data & Privacy Promise to create your account.');
+          setLoading(false);
+          return;
+        }
         const user = await signUpWithEmail(name.trim(), cleanEmail, password);
         onAuthSuccess(user);
       } else if (tab === 'forgot') {
@@ -429,9 +438,43 @@ export default function AuthModal({ onAuthSuccess, onClose, isUpgrade = false })
               )
             )}
 
+            {/* Your Data & Privacy Promise */}
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#20242C] border border-slate-200/80 dark:border-[#2D333B] space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-slate-800 dark:text-white flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-[#A3E635]" />
+                  Your Data &amp; Privacy Promise
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowPrivacyModal(true)}
+                  className="text-[10px] font-bold text-teal-600 dark:text-[#A3E635] hover:underline cursor-pointer shrink-0"
+                >
+                  Privacy Policy
+                </button>
+              </div>
+              <ul className="space-y-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400 list-disc pl-3.5">
+                <li>We only store your fitness profile, workout logs, and optional phone number to sync your progress.</li>
+                <li>We NEVER access your WhatsApp chats, contacts, SMS, or external files, and we never sell your data.</li>
+              </ul>
+              {tab === 'signup' && (
+                <label className="flex items-start gap-2 pt-1 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={privacyConsent}
+                    onChange={(e) => setPrivacyConsent(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">
+                    I agree to the RepKraft Privacy Policy &amp; Data Promise.
+                  </span>
+                </label>
+              )}
+            </div>
+
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (tab === 'signup' && !privacyConsent)}
               className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-extrabold text-xs uppercase tracking-wider shadow-md active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
             >
               <span>
@@ -480,6 +523,11 @@ export default function AuthModal({ onAuthSuccess, onClose, isUpgrade = false })
           )}
         </div>
       </div>
+
+      <PrivacyPolicyModal
+        isOpen={showPrivacyModal}
+        onClose={() => setShowPrivacyModal(false)}
+      />
     </div>
   );
 }

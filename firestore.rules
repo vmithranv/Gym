@@ -517,7 +517,7 @@ service cloud.firestore {
         && uidNotModified()
         && areUserCountersNonDecreasing()
         && (canUpdateOwnUserDoc(userId) || canUpdateGuestUserDoc(userId));
-      allow delete: if isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     // Per-user cloud app state subcollection:
@@ -534,7 +534,7 @@ service cloud.firestore {
         && docId == 'state'
         && isValidAppDataState(request.resource.data, userId)
         && uidNotModified();
-      allow delete: if false;
+      allow delete: if (isOwner(userId) && docId == 'state') || isAdmin();
     }
 
     // Activity logs collection:
@@ -548,7 +548,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         && isValidActivityLog(request.resource.data)
         && areImmutableFieldsUnchanged(['id', 'uid', 'createdAt', 'createdAtServer']);
-      allow delete: if isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     // App settings collection:

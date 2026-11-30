@@ -1,6 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { getAuth, deleteUser, signOut as fbSignOut } from 'firebase/auth';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { loadFromStorage, saveToStorage } from './storage';
 import { loadSavedReelsMap, REELS_UPDATED_EVENT as SHARED_REELS_UPDATED_EVENT } from './reelStorage';
 
@@ -660,4 +660,52 @@ export const syncUserAppDataOnAuth = async (user, options = {}) => {
       syncInFlightUid = null;
     });
   return syncInFlightPromise;
+};
+
+/** Permanently deletes the user's Firestore documents, Firebase Auth account, and local browser storage. */
+export const deleteAccountAndAllData = async (currentUser = null) => {
+  if (syncTimerId) {
+    clearTimeout(syncTimerId);
+    syncTimerId = null;
+  }
+
+  const fbUser = syncAuth?.currentUser;
+  const uid = fbUser?.uid || currentUser?.uid;
+
+  if (isFirebaseReady && syncDb && uid && fbUser?.uid === uid) {
+    try {
+      await deleteDoc(doc(syncDb, 'users', uid, 'app_data', 'state'));
+    } catch (err) {
+      console.warn('Delete app_data/state warning:', err?.code || err?.message);
+    }
+    try {
+      await deleteDoc(doc(syncDb, 'users', uid));
+    } catch (err) {
+      console.warn('Delete users doc warning:', err?.code || err?.message);
+    }
+  }
+
+  if (isFirebaseReady && fbUser) {
+    try {
+      await deleteUser(fbUser);
+    } catch (err) {
+      console.warn('Firebase Auth deleteUser warning (signing out instead):', err?.code || err?.message);
+      try {
+        await fbSignOut(syncAuth);
+      } catch {
+        // Ignore signOut fallback error
+      }
+    }
+  }
+
+  if (typeof localStorage !== 'undefined') {
+    Object.keys(localStorage).forEach((k) => {
+      if (k.startsWith('ironpulse_') || k.startsWith('repkraft_')) {
+        localStorage.removeItem(k);
+      }
+    });
+  }
+
+  lastCompletedSync = { uid: null, ts: 0, snapshot: null };
+  return { ok: true };
 };

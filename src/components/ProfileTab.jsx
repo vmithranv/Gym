@@ -17,9 +17,10 @@ import {
 import confetti from 'canvas-confetti';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { updateUserDisplayName } from '../utils/authService';
-import { CLOUD_SYNCED_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
+import { CLOUD_SYNCED_EVENT, LOCAL_DIRTY_EVENT, deleteAccountAndAllData, notifyLocalDataMutation } from '../utils/cloudSyncService';
 import { buildWhatsAppSupportUrl } from '../utils/whatsappService';
 import { logAnalyticsEvent } from '../utils/analyticsService';
+import PrivacyPolicyModal from './PrivacyPolicyModal';
 import {
   getAdminSecurityConfig,
   isAdminEmailMatch,
@@ -66,6 +67,29 @@ export default function ProfileTab({
   const [saveNotice, setSaveNotice] = useState(false);
   const [phoneInput, setPhoneInput] = useState(() => profile.phone || '');
   const [phoneSavedNotice, setPhoneSavedNotice] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [hasPendingLocalSync, setHasPendingLocalSync] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    const onDirty = () => setHasPendingLocalSync(true);
+    const onSynced = () => setHasPendingLocalSync(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener(LOCAL_DIRTY_EVENT, onDirty);
+    window.addEventListener(CLOUD_SYNCED_EVENT, onSynced);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener(LOCAL_DIRTY_EVENT, onDirty);
+      window.removeEventListener(CLOUD_SYNCED_EVENT, onSynced);
+    };
+  }, []);
 
   useEffect(() => {
     const syncProfileFromCloud = () => {
@@ -144,6 +168,12 @@ export default function ProfileTab({
         if (Array.isArray(parsed.cardioLogs)) saveToStorage('cardio_logs', parsed.cardioLogs);
         if (parsed.savedReelLinks && typeof parsed.savedReelLinks === 'object') {
           saveToStorage('saved_reel_links', parsed.savedReelLinks);
+        }
+        if (Array.isArray(parsed.customLibraryExercises)) {
+          saveToStorage('user_custom_library_exercises', parsed.customLibraryExercises);
+        }
+        if (parsed.nutrition && typeof parsed.nutrition === 'object') {
+          saveToStorage('nutrition', parsed.nutrition);
         }
         notifyLocalDataMutation();
         alert('Backup restored successfully! Refreshing app data...');
@@ -593,19 +623,19 @@ export default function ProfileTab({
         </div>
 
         {/* Export / Backup Data Button */}
-        <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-[#22262E]/60 border border-slate-100 dark:border-[#2D333B] text-xs">
+        <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-[#22262E]/60 border border-slate-100 dark:border-[#2D333B] text-xs">
           <div>
             <span className="font-bold text-slate-800 dark:text-slate-200 block">
-              Backup / Export Data (JSON)
+              Export My Data (JSON)
             </span>
             <span className="text-[10px] text-slate-400">
-              Save your workouts, PRs, and reel bookmarks to an offline file.
+              Download or restore a complete offline backup of your workouts, weight, and links.
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <label className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#22262E] dark:hover:bg-[#2D333B] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#2D333B] font-bold text-xs flex items-center gap-1 cursor-pointer active:scale-95 transition-all">
               <Upload className="w-3.5 h-3.5" />
-              <span>Restore</span>
+              <span>Import / Restore Backup</span>
               <input type="file" accept=".json,application/json" onChange={handleImportData} className="hidden" />
             </label>
             <button
@@ -614,6 +644,50 @@ export default function ProfileTab({
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Privacy & Security Controls */}
+        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#22262E]/60 border border-slate-100 dark:border-[#2D333B] space-y-3 text-xs">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <span className="font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-[#A3E635]" />
+                Privacy &amp; Security
+              </span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                Protected by HTTPS &amp; Firebase Security Rules
+              </span>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
+                isOnline && !hasPendingLocalSync
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#A3E635]'
+                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {isOnline && !hasPendingLocalSync ? '✓ Synced to Cloud' : 'Offline (Saved Locally)'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-slate-200/70 dark:border-[#2D333B]">
+            <button
+              type="button"
+              onClick={() => setShowPrivacyModal(true)}
+              className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#181B20] border border-slate-200 dark:border-[#2D333B] text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer hover:bg-slate-100"
+            >
+              View Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteConfirmText('');
+                setShowDeleteModal(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/25 font-extrabold text-[11px] cursor-pointer"
+            >
+              Delete My Account &amp; All Data
             </button>
           </div>
         </div>
@@ -645,6 +719,61 @@ export default function ProfileTab({
           </div>
         )}
       </div>
+
+      <PrivacyPolicyModal
+        isOpen={showPrivacyModal}
+        onClose={() => setShowPrivacyModal(false)}
+      />
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-[#181B20] border border-rose-500/30 w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3 text-slate-900 dark:text-white">
+            <h3 className="font-black text-base text-rose-600 dark:text-rose-400">
+              Delete Account &amp; All Data
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              This will permanently delete your Firestore profile, cloud workout sync data, Firebase Auth account, and local browser storage. This action cannot be undone.
+            </p>
+            <div>
+              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
+                Type DELETE to confirm
+              </label>
+              <input
+                type="text"
+                placeholder="DELETE"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#22262E] border border-slate-200 dark:border-[#2D333B] text-xs font-mono uppercase"
+              />
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isDeletingAccount}
+                onClick={() => setShowDeleteModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-[#22262E] text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+                onClick={async () => {
+                  setIsDeletingAccount(true);
+                  await deleteAccountAndAllData(currentUser);
+                  setIsDeletingAccount(false);
+                  setShowDeleteModal(false);
+                  if (onLogout) onLogout();
+                  window.location.reload();
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-extrabold text-xs cursor-pointer"
+              >
+                {isDeletingAccount ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

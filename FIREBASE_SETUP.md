@@ -99,3 +99,26 @@ Open your Vercel project (**Settings > Environment Variables**) and set your Fir
 | `VITE_ADMIN_PIN` | *(Optional)* Backup Admin PIN for unlocking `/admin` directly on any device |
 
 After saving variables in Vercel, click **Redeploy** so Vite embeds the environment variables into the production bundle.
+
+
+## Strict Firestore Security Rules (DPDP & User Isolation)
+
+All user fitness data is isolated by `request.auth.uid` so users can only read, write, and delete their own `users/{userId}` and `users/{userId}/app_data/state` documents:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read, create, update, delete: if isOwner(userId);
+      match /app_data/{docId} {
+        allow read, create, update, delete: if isOwner(userId) && docId == 'state';
+      }
+    }
+  }
+}
+```
