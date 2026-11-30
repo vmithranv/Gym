@@ -323,7 +323,7 @@ export default function HomeDashboardTab({
               routineName: todayRoutine?.name || "Today's Workout",
               exercises: todayRoutine?.exercises || [],
               streakDays,
-              isRestDay
+              isRestDay: Boolean(todayRoutine?.isRest || todayRoutine?.category === 'Rest')
             })}
             target="_blank"
             rel="noopener noreferrer"
