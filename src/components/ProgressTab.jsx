@@ -18,6 +18,7 @@ import {
   Calendar,
   Clock
 } from 'lucide-react';
+import BodyMeasurementsCard from './BodyMeasurementsCard';
 import {
   ResponsiveContainer,
   LineChart,
@@ -308,6 +309,9 @@ export default function ProgressTab({
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* Body Measurements & BMI Card */}
+      <BodyMeasurementsCard weightKg={latestBodyWeight || 65} heightCm={160} />
 
       {/* Body Weight Trend Tracker */}
       <div className="bg-white dark:bg-[#181B20] border border-slate-200/80 dark:border-[#2D333B] rounded-3xl p-4 sm:p-5 shadow-xs">

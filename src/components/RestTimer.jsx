@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Pause, X, Plus, Minus, ArrowRight, BellRing } from 'lucide-react';
+import { Play, Pause, X, Plus, Minus, ArrowRight, BellRing, Volume2, VolumeX } from 'lucide-react';
+import { getVoiceCuesEnabled, setVoiceCuesEnabled, speakVoiceCue } from '../utils/voiceCues';
 
 // Web Audio API beep sound generator so no external audio files are required
 const playRestChime = (isTransition = false) => {
@@ -46,8 +47,18 @@ export default function RestTimer({
 }) {
   const [timeLeft, setTimeLeft] = useState(initialSeconds);
   const [running, setRunning] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(() => getVoiceCuesEnabled());
 
   const isTransition = mode === 'transition';
+
+  const toggleVoice = () => {
+    const next = !voiceEnabled;
+    setVoiceEnabled(next);
+    setVoiceCuesEnabled(next);
+    if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
 
   useEffect(() => {
     setTimeLeft(initialSeconds);
@@ -57,12 +68,21 @@ export default function RestTimer({
   useEffect(() => {
     let interval = null;
     if (running && timeLeft > 0) {
+      if (timeLeft === 30) {
+        speakVoiceCue('30 seconds left.', voiceEnabled);
+      } else if (timeLeft === 10) {
+        speakVoiceCue('10 seconds, get ready.', voiceEnabled);
+      }
       interval = setInterval(() => {
         setTimeLeft((prev) => prev - 1);
       }, 1000);
     } else if (timeLeft === 0) {
       // Play Web Audio chime sound
       playRestChime(isTransition);
+      speakVoiceCue(
+        isTransition ? 'Rest complete. Next exercise!' : 'Rest complete. Start your next set!',
+        voiceEnabled
+      );
 
       // Vibrate if mobile browser supports it
       if ('vibrate' in navigator) {
@@ -71,7 +91,7 @@ export default function RestTimer({
       if (onFinish) onFinish();
     }
     return () => clearInterval(interval);
-  }, [running, timeLeft, onFinish, isTransition]);
+  }, [running, timeLeft, onFinish, isTransition, voiceEnabled]);
 
   const addTime = (delta) => {
     setTimeLeft((prev) => Math.max(0, prev + delta));
@@ -131,6 +151,18 @@ export default function RestTimer({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={toggleVoice}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                voiceEnabled
+                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-[#A3E635]'
+                  : 'bg-slate-100 dark:bg-[#22262E] text-slate-400'
+              }`}
+              title="Toggle Voice Cues"
+            >
+              {voiceEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
+              <span className="hidden sm:inline">Voice Cues: {voiceEnabled ? 'ON' : 'OFF'}</span>
+            </button>
             <button
               onClick={() => addTime(isTransition ? -30 : -15)}
               className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-[#22262E] dark:hover:bg-[#2D333B] text-slate-700 dark:text-slate-300 active:scale-90 transition-all text-xs font-bold flex items-center gap-0.5"

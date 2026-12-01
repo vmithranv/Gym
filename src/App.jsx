@@ -65,7 +65,15 @@ const persistStateIfChanged = (key, data, isMounted, user) => {
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('home');
+  const [activeTab, setActiveTab] = useState(() => {
+    if (typeof window === 'undefined') return 'home';
+    const param = new URLSearchParams(window.location.search).get('tab')?.toLowerCase();
+    if (param === 'food' || param === 'nutrition') return 'nutrition';
+    if (['home', 'workout', 'exercises', 'cardio', 'routines', 'stats', 'profile'].includes(param)) {
+      return param;
+    }
+    return 'home';
+  });
   const [isAdminRoute, setIsAdminRoute] = useState(() => isAdminRoutePath());
 
   // Listen for browser Back/Forward navigation on /admin

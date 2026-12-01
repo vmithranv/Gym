@@ -24,6 +24,7 @@ import {
 import confetti from 'canvas-confetti';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 import { logAnalyticsEvent } from '../utils/analyticsService';
+import { speakVoiceCue } from '../utils/voiceCues';
 import { CLOUD_SYNCED_EVENT, notifyLocalDataMutation } from '../utils/cloudSyncService';
 import { buildWhatsAppCardioShareUrl } from '../utils/whatsappService';
 
@@ -202,6 +203,7 @@ export default function CardioTab() {
               const nextPhase = activePlan.phases[nextIndex];
               if (soundEnabled) {
                 playIntervalBeep(nextPhase.name.toLowerCase().includes('fast') || nextPhase.name.toLowerCase().includes('climb') ? 'fast' : 'switch');
+                speakVoiceCue(`Interval switch! ${nextPhase.name}`, soundEnabled);
               }
               return nextPhase.durationSeconds;
             } else {
@@ -605,10 +607,11 @@ export default function CardioTab() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setSoundEnabled(!soundEnabled)}
-                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#22262E] dark:hover:bg-[#2D333B] text-slate-600 dark:text-slate-300 transition-all cursor-pointer"
-                  title={soundEnabled ? 'Mute Beeps' : 'Enable Beeps'}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#22262E] dark:hover:bg-[#2D333B] text-slate-600 dark:text-slate-300 text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+                  title={soundEnabled ? 'Voice Cues: ON' : 'Voice Cues: OFF'}
                 >
-                  {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-red-500" />}
+                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-red-500" />}
+                  <span>Voice Cues: {soundEnabled ? 'ON' : 'OFF'}</span>
                 </button>
                 <button
                   onClick={handleCloseTimer}

@@ -19,6 +19,8 @@ import confetti from 'canvas-confetti';
 import { computeWorkoutVolumeKg, extractWorkoutDateStr, toLocalDateStr } from '../utils/storage';
 import { logAnalyticsEvent } from '../utils/analyticsService';
 import { buildWhatsAppTodayExercisesShareUrl } from '../utils/whatsappService';
+import WaterIntakeCard from './WaterIntakeCard';
+import WeeklyChallengeCard from './WeeklyChallengeCard';
 
 export default function HomeDashboardTab({
   workoutHistory = [],
@@ -247,6 +249,11 @@ export default function HomeDashboardTab({
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
+          2.5 DAILY WATER INTAKE COUNTER
+         ───────────────────────────────────────────────────────────── */}
+      <WaterIntakeCard compact />
+
+      {/* ─────────────────────────────────────────────────────────────
           3. 3-STAT METRICS ROW (CONCISE LABELS, NO TRUNCATION)
          ───────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-3 gap-2.5">
@@ -426,6 +433,13 @@ export default function HomeDashboardTab({
           </p>
         </button>
       </div>
+
+      {/* Weekly Consistency Challenge & Opt-In Leaderboard */}
+      <WeeklyChallengeCard
+        weeklyWorkoutsCount={thisWeekCount}
+        currentStreak={streakDays}
+        userName={firstName}
+      />
     </div>
   );
 }

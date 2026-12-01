@@ -200,4 +200,36 @@ test.describe('RepKraft Regression Suite', () => {
       await expect(page.getByText(/Protected Admin Portal|Admin PIN|Sign In with Admin Google/i).first()).toBeVisible();
     });
   });
+
+  test.describe('Nutrition, Engagement & PWA Shortcuts', () => {
+    test('verifies Water Tracker, Grocery List, Body Measurements, Weekly Challenge, and ?tab= deep link', async ({ page }) => {
+      // Deep link ?tab=food opens Food/Nutrition tab directly after guest login
+      await page.goto('/?tab=food', { waitUntil: 'domcontentloaded' });
+      await loginAsGuest(page);
+      await expect(page.getByText(/Daily Fuel & Kerala Macro Plan/i)).toBeVisible();
+
+      // Water Intake Counter
+      await page.getByRole('button', { name: /250 ml Glass/i }).first().click();
+      await expect(page.getByText(/1 \/ 8 glasses/i).first()).toBeVisible();
+
+      // Weekly Kerala Grocery List Generator
+      await page.getByRole('button', { name: /Generate Weekly Grocery List/i }).click();
+      await expect(page.getByText(/Proteins & Dairy/i)).toBeVisible();
+      await expect(page.getByText(/Puttu Podi/i)).toBeVisible();
+      await page.getByRole('button', { name: /Close Grocery List/i }).click();
+
+      // Stats Tab -> Body Measurements & BMI
+      await page.getByRole('button', { name: 'Stats', exact: true }).click();
+      await expect(page.getByText(/Body Measurements & Composition/i)).toBeVisible();
+      await page.getByPlaceholder('Chest (cm)').fill('98');
+      await page.getByRole('button', { name: /Log Monthly Check-In/i }).click();
+      await expect(page.getByText(/Saved Measurements!/i)).toBeVisible();
+
+      // Home Tab -> Weekly Consistency Challenge & Privacy Notice
+      await page.getByRole('button', { name: 'Home', exact: true }).click();
+      await expect(page.getByText(/Weekly Consistency Challenge/i)).toBeVisible();
+      await expect(page.getByText(/Privacy-safe/i)).toBeVisible();
+      await expect(page.locator('a[href^="https://wa.me/"]:has-text("Invite Gym Buddy")')).toBeVisible();
+    });
+  });
 });

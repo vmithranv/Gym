@@ -21,6 +21,7 @@ import { CLOUD_SYNCED_EVENT, LOCAL_DIRTY_EVENT, deleteAccountAndAllData, notifyL
 import { buildWhatsAppSupportUrl } from '../utils/whatsappService';
 import { logAnalyticsEvent } from '../utils/analyticsService';
 import PrivacyPolicyModal from './PrivacyPolicyModal';
+import BodyMeasurementsCard from './BodyMeasurementsCard';
 import {
   getAdminSecurityConfig,
   isAdminEmailMatch,
@@ -597,6 +598,9 @@ export default function ProfileTab({
           <span>Chat on WhatsApp</span>
         </a>
       </div>
+
+      {/* Body Measurements & BMI Card */}
+      <BodyMeasurementsCard weightKg={profile.weightKg || 65} heightCm={profile.heightCm || 160} />
 
       {/* ─────────────────────────────────────────────────────────────
           3. APP PREFERENCES & DATA BACKUP / EXPORT

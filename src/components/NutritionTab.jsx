@@ -17,8 +17,11 @@ import {
   CheckSquare,
   Square,
   Moon,
-  Info
+  Info,
+  ShoppingCart
 } from 'lucide-react';
+import WaterIntakeCard from './WaterIntakeCard';
+import GroceryListModal from './GroceryListModal';
 import {
   DAILY_HABITS_LIST,
   PROTEIN_ROTATION_WEEK,
@@ -33,6 +36,7 @@ export default function NutritionTab({ nutritionData, onUpdateNutrition }) {
   // Modal states
   const [showAddMealModal, setShowAddMealModal] = useState(false);
   const [showTargetModal, setShowTargetModal] = useState(false);
+  const [showGroceryModal, setShowGroceryModal] = useState(false);
   const [showCustomFoodModal, setShowCustomFoodModal] = useState(false);
 
   // Search & Filter state for built-in food library
@@ -301,6 +305,24 @@ export default function NutritionTab({ nutritionData, onUpdateNutrition }) {
 
   return (
     <div className="space-y-5 pb-32 animate-in fade-in duration-200">
+      {/* Daily Water Intake Counter */}
+      <WaterIntakeCard />
+
+      {/* Weekly Kerala Grocery List Generator Button */}
+      <button
+        type="button"
+        onClick={() => setShowGroceryModal(true)}
+        className="w-full py-3.5 px-4 rounded-2xl bg-white dark:bg-[#181B20] border border-slate-200 dark:border-[#2D333B] hover:border-teal-500 text-slate-800 dark:text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all active:scale-98 cursor-pointer"
+      >
+        <ShoppingCart className="w-4 h-4 text-emerald-600 dark:text-[#A3E635]" />
+        Generate Weekly Grocery List
+      </button>
+
+      <GroceryListModal
+        isOpen={showGroceryModal}
+        onClose={() => setShowGroceryModal(false)}
+      />
+
       {/* Signature Hero Header Banner */}
       <div className="relative overflow-hidden rounded-2xl hero-gradient text-white p-5 shadow-xl border border-teal-500/20">
         <div className="absolute top-0 right-0 w-44 h-44 bg-white/10 rounded-full blur-3xl pointer-events-none" />

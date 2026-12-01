@@ -167,6 +167,11 @@ export const collectLocalAppDataSnapshot = (uid) => {
       const r = loadSavedReelsMap();
       return r && typeof r === 'object' && !Array.isArray(r) ? r : {};
     })(),
+    waterIntakeLogs: capRecentObjectKeys(loadFromStorage('water_intake_logs', {}), 180),
+    waterGoalMl: Number(loadFromStorage('water_goal_ml', 2000)) || 2000,
+    bodyMeasurements: Array.isArray(loadFromStorage('body_measurements', []))
+      ? loadFromStorage('body_measurements', []).slice(0, 120)
+      : [],
     records: (() => {
       const r = loadFromStorage('records', {});
       return r && typeof r === 'object' && !Array.isArray(r) ? r : {};
@@ -347,6 +352,17 @@ export const mergeLocalAndCloudAppData = (localData, cloudData) => {
         : cloudData.routines || [],
     customLibraryExercises: mergedCustomExercises,
     savedReelLinks: mergeSavedReelMaps(localData.savedReelLinks, cloudData.savedReelLinks),
+    waterIntakeLogs: {
+      ...(cloudData.waterIntakeLogs || {}),
+      ...(localData.waterIntakeLogs || {})
+    },
+    waterGoalMl: localData.waterGoalMl || cloudData.waterGoalMl || 2000,
+    bodyMeasurements: mergeArraysByKey(
+      localData.bodyMeasurements,
+      cloudData.bodyMeasurements,
+      (m) => m.id || m.date,
+      true
+    ).slice(0, 120),
     records: mergeRecordsMap(localData.records, cloudData.records),
     progression: mergeProgressionMap(localData.progression, cloudData.progression),
     workoutHistory: mergedWorkoutHistory,
@@ -410,6 +426,15 @@ export const applyAppDataToLocalStorage = (snapshot) => {
     }
     if (Array.isArray(snapshot.weightHistory)) {
       saveToStorage('weight_history', snapshot.weightHistory);
+    }
+    if (snapshot.waterIntakeLogs && typeof snapshot.waterIntakeLogs === 'object') {
+      saveToStorage('water_intake_logs', snapshot.waterIntakeLogs);
+    }
+    if (snapshot.waterGoalMl) {
+      saveToStorage('water_goal_ml', Number(snapshot.waterGoalMl) || 2000);
+    }
+    if (Array.isArray(snapshot.bodyMeasurements)) {
+      saveToStorage('body_measurements', snapshot.bodyMeasurements);
     }
     if (snapshot.nutrition && typeof snapshot.nutrition === 'object') {
       saveToStorage('nutrition', snapshot.nutrition);

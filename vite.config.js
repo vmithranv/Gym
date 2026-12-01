@@ -31,6 +31,29 @@ export default defineConfig({
             type: 'image/svg+xml',
             purpose: 'any maskable'
           }
+        ],
+        shortcuts: [
+          {
+            name: "Start Today's Workout",
+            short_name: 'Workout',
+            description: "Jump straight into today's PPL workout",
+            url: '/?tab=workout',
+            icons: [{ src: 'apple-touch-icon.png', sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Log Kerala Meal & Water',
+            short_name: 'Food & Water',
+            description: 'Log your Kerala meals and daily water intake',
+            url: '/?tab=food',
+            icons: [{ src: 'apple-touch-icon.png', sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Start Cardio Timer',
+            short_name: 'Cardio',
+            description: 'Launch guided cardio interval timers',
+            url: '/?tab=cardio',
+            icons: [{ src: 'apple-touch-icon.png', sizes: '192x192', type: 'image/png' }]
+          }
         ]
       },
       workbox: {
