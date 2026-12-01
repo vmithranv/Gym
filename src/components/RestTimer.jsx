@@ -106,9 +106,9 @@ export default function RestTimer({
           />
         </div>
 
-        <div className="flex items-center justify-between mt-1">
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-3 w-3">
+        <div className="flex items-center justify-between gap-2 mt-1">
+          <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+            <span className="relative flex h-3 w-3 shrink-0">
               <span
                 className={`animate-ping absolute inline-flex h-full w-full rounded-full ${
                   isTransition ? 'bg-blue-400' : 'bg-emerald-500 dark:bg-[#A3E635]'
@@ -120,17 +120,17 @@ export default function RestTimer({
                 }`}
               ></span>
             </span>
-            <span className="text-[11px] font-black uppercase tracking-wider">
+            <span className="text-[11px] font-black uppercase tracking-wider shrink-0">
               {isTransition ? 'Exercise Transition Rest' : 'Set Rest Timer'}
             </span>
             {nextExerciseName && isTransition && (
-              <span className="text-[10px] text-blue-200 flex items-center gap-1 font-semibold truncate max-w-[130px]">
-                <ArrowRight className="w-3 h-3 shrink-0" /> {nextExerciseName}
+              <span className="text-[10px] text-blue-200 flex items-center gap-1 font-semibold truncate max-w-full">
+                <ArrowRight className="w-3 h-3 shrink-0" /> <span className="truncate">{nextExerciseName}</span>
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={() => addTime(isTransition ? -30 : -15)}
               className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-[#22262E] dark:hover:bg-[#2D333B] text-slate-700 dark:text-slate-300 active:scale-90 transition-all text-xs font-bold flex items-center gap-0.5"

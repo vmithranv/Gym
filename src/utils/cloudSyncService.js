@@ -74,13 +74,27 @@ export const initCloudSyncListeners = () => {
     markLocalDataDirty();
   };
 
+  const handleFlushOnHide = () => {
+    if (document.visibilityState === 'hidden') {
+      flushPendingCloudSync();
+    }
+  };
+
+  const handlePageHide = () => {
+    flushPendingCloudSync();
+  };
+
   window.addEventListener(REELS_UPDATED_EVENT, handleDirty);
   window.addEventListener(LOCAL_DIRTY_EVENT, handleDirty);
+  document.addEventListener('visibilitychange', handleFlushOnHide);
+  window.addEventListener('pagehide', handlePageHide);
 
   return () => {
     listenersInitialized = false;
     window.removeEventListener(REELS_UPDATED_EVENT, handleDirty);
     window.removeEventListener(LOCAL_DIRTY_EVENT, handleDirty);
+    document.removeEventListener('visibilitychange', handleFlushOnHide);
+    window.removeEventListener('pagehide', handlePageHide);
   };
 };
 
@@ -623,7 +637,7 @@ export const syncUserAppDataOnAuth = async (user, options = {}) => {
       return null;
     }
 
-    const hasOfflineEdits = localMutationMs > lastSyncedMs;
+    const hasOfflineEdits = localMutationMs > 0;
     const hasGuestWorkBeforeFirstLogin = Boolean(!lastOwnerUid && (localMutationMs > 0 || mergedFromGuestUid));
 
     if (hasOfflineEdits || hasGuestWorkBeforeFirstLogin) {

@@ -401,9 +401,9 @@ export default function WorkoutTab({
                 <span className="text-[11px] font-black uppercase tracking-wider leading-none">
                   {d.label}
                 </span>
-                <span className={`text-[9px] font-mono font-bold mt-1 px-1.5 py-0.2 rounded-full ${
+                <span className={`text-[9px] font-mono font-bold mt-1 px-1.5 py-0.5 rounded-full ${
                   isSelected
-                    ? 'bg-white/20 dark:bg-black/20 text-white dark:text-black'
+                    ? 'bg-teal-900/50 dark:bg-black/20 text-white dark:text-black'
                     : isDayRest
                     ? 'bg-teal-500/10 text-teal-600 dark:text-teal-400'
                     : 'bg-slate-100 dark:bg-[#22262E] text-slate-500 dark:text-slate-400'
