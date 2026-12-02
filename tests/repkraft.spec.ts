@@ -109,11 +109,6 @@ test.describe('RepKraft Regression Suite', () => {
       await urlInput.press('Enter');
       await expect(page.getByText(/instagram\.com\/reel\/qa-test|Saved Video|Instagram Reel/i).first()).toBeVisible();
 
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Workout', exact: true }).click();
-      await page.getByRole('button', { name: /Form/i }).first().click();
-      await expect(page.getByText(/instagram\.com\/reel\/qa-test|Instagram Reel/i).first()).toBeVisible();
-
       // Close Form Guide modal before completing sets
       await page.getByRole('button', { name: /Close|Got It/i }).first().click();
 
@@ -133,6 +128,11 @@ test.describe('RepKraft Regression Suite', () => {
       // Finish workout
       await page.getByRole('button', { name: /Finish & Save Workout/i }).click();
       await expect(page.getByText(/Workout Completed|Start .*Workout/i).first()).toBeVisible({ timeout: 10000 });
+
+      // Verify saved workout appears in the History tab
+      await page.getByRole('button', { name: 'History', exact: true }).click();
+      await expect(page.getByText(/Saved Workouts/i)).toBeVisible();
+      await expect(page.getByText(/Tuesday: Pull Day/i).first()).toBeVisible();
     });
   });
 

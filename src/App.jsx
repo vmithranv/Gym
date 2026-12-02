@@ -13,6 +13,7 @@ import {
 import BottomNav from './components/BottomNav';
 import HomeDashboardTab from './components/HomeDashboardTab';
 import WorkoutTab from './components/WorkoutTab';
+import WorkoutHistoryTab from './components/WorkoutHistoryTab';
 import RoutinesTab from './components/RoutinesTab';
 import ProgressTab from './components/ProgressTab';
 import NutritionTab from './components/NutritionTab';
@@ -69,7 +70,7 @@ export default function App() {
     if (typeof window === 'undefined') return 'home';
     const param = new URLSearchParams(window.location.search).get('tab')?.toLowerCase();
     if (param === 'food' || param === 'nutrition') return 'nutrition';
-    if (['home', 'workout', 'exercises', 'cardio', 'routines', 'stats', 'profile'].includes(param)) {
+    if (['home', 'workout', 'history', 'exercises', 'cardio', 'routines', 'stats', 'profile'].includes(param)) {
       return param;
     }
     return 'home';
@@ -542,6 +543,10 @@ export default function App() {
             onRecordPr={handleRecordPr}
             onOpenFormGuide={setSelectedGuideExercise}
           />
+        )}
+
+        {activeTab === 'history' && (
+          <WorkoutHistoryTab workoutHistory={workoutHistory} />
         )}
 
         {activeTab === 'exercises' && (

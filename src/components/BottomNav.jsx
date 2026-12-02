@@ -1,10 +1,11 @@
 import React from 'react';
-import { Home, Dumbbell, Layers, Heart, TrendingUp, UtensilsCrossed, User } from 'lucide-react';
+import { Home, Dumbbell, Layers, Heart, TrendingUp, UtensilsCrossed, User, History } from 'lucide-react';
 
 export default function BottomNav({ activeTab, setActiveTab, activeWorkoutInProgress }) {
   const tabs = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'workout', label: 'Workout', icon: Dumbbell, hasBadge: activeWorkoutInProgress },
+    { id: 'history', label: 'History', icon: History },
     { id: 'exercises', label: 'Exercises', icon: Layers },
     { id: 'cardio', label: 'Cardio', icon: Heart },
     { id: 'stats', label: 'Stats', icon: TrendingUp },
