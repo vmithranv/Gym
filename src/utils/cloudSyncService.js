@@ -2,7 +2,12 @@ import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, deleteUser, signOut as fbSignOut } from 'firebase/auth';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { loadFromStorage, saveToStorage } from './storage';
-import { loadSavedReelsMap, REELS_UPDATED_EVENT as SHARED_REELS_UPDATED_EVENT } from './reelStorage';
+import {
+  loadSavedReelsMap,
+  normalizeReelsMap,
+  REELS_STORAGE_KEY,
+  REELS_UPDATED_EVENT as SHARED_REELS_UPDATED_EVENT
+} from './reelStorage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
@@ -234,11 +239,13 @@ const mergeArraysByKey = (primary = [], secondary = [], keyFn, sortNewest = fals
 };
 
 const mergeSavedReelMaps = (localReels = {}, cloudReels = {}) => {
+  const normLocal = normalizeReelsMap(localReels);
+  const normCloud = normalizeReelsMap(cloudReels);
   const merged = {};
-  const allNames = new Set([...Object.keys(cloudReels || {}), ...Object.keys(localReels || {})]);
+  const allNames = new Set([...Object.keys(normCloud), ...Object.keys(normLocal)]);
   allNames.forEach((exName) => {
-    const localList = Array.isArray(localReels?.[exName]) ? localReels[exName] : [];
-    const cloudList = Array.isArray(cloudReels?.[exName]) ? cloudReels[exName] : [];
+    const localList = Array.isArray(normLocal[exName]) ? normLocal[exName] : [];
+    const cloudList = Array.isArray(normCloud[exName]) ? normCloud[exName] : [];
     const combined = mergeArraysByKey(
       localList,
       cloudList,
@@ -403,7 +410,7 @@ export const applyAppDataToLocalStorage = (snapshot) => {
       saveToStorage('user_custom_library_exercises', snapshot.customLibraryExercises);
     }
     if (snapshot.savedReelLinks && typeof snapshot.savedReelLinks === 'object') {
-      saveToStorage('saved_reel_links', snapshot.savedReelLinks);
+      saveToStorage(REELS_STORAGE_KEY, normalizeReelsMap(snapshot.savedReelLinks));
     }
     if (snapshot.records && typeof snapshot.records === 'object') {
       saveToStorage('records', snapshot.records);
@@ -504,6 +511,14 @@ const writeSnapshotToFirestore = async (uid, snapshot) => {
     ...payload,
     serverUpdatedAt: serverTimestamp()
   });
+
+  // Also sync normalized savedReels directly to users/{uid}.savedReels
+  const userDocRef = doc(syncDb, 'users', uid);
+  await setDoc(
+    userDocRef,
+    { savedReels: normalizeReelsMap(payload.savedReelLinks || {}) },
+    { merge: true }
+  ).catch(() => {});
 
   saveToStorage(CLOUD_LAST_SYNCED_MS_KEY, payload.updatedAtMs);
   saveToStorage(LOCAL_MUTATION_MS_KEY, 0);

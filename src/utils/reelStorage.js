@@ -2,9 +2,46 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { loadFromStorage, saveToStorage } from './storage';
 import { logAnalyticsEvent } from './analyticsService';
 
-export const REELS_STORAGE_KEY = 'saved_reel_links';
+export const REELS_STORAGE_KEY = 'repkraft_saved_reels_v1';
+export const LEGACY_REELS_KEYS = ['saved_reel_links', 'ironpulse_saved_reel_links'];
 export const REELS_UPDATED_EVENT = 'repkraft:reels-updated';
 export const GENERAL_REELS_KEY = 'General Workout & Form Tips';
+
+/**
+ * Converts an exercise name into a stable, update-proof lowercase slug
+ * (e.g. "Wide-Grip Lat Pulldown" -> "wide-grip-lat-pulldown").
+ */
+export const normalizeExerciseSlug = (exerciseName) => {
+  const raw = (exerciseName || GENERAL_REELS_KEY).trim() || GENERAL_REELS_KEY;
+  const slug = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'general-workout-form-tips';
+};
+
+export const normalizeReelsMap = (rawMap) => {
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return {};
+  const normalized = {};
+  Object.entries(rawMap).forEach(([rawKey, list]) => {
+    if (!Array.isArray(list)) return;
+    const slug = normalizeExerciseSlug(rawKey);
+    const existing = normalized[slug] || [];
+    const seenUrls = new Set(existing.map((i) => String(i.url || '').trim().toLowerCase()));
+    list.forEach((item) => {
+      if (!item || !item.url) return;
+      const urlKey = String(item.url).trim().toLowerCase();
+      if (!seenUrls.has(urlKey)) {
+        seenUrls.add(urlKey);
+        existing.push(item);
+      }
+    });
+    if (existing.length > 0) {
+      normalized[slug] = existing;
+    }
+  });
+  return normalized;
+};
 
 /**
  * Normalizes and validates pasted reel/video URLs, including Instagram share-sheet text.
@@ -82,11 +119,34 @@ export const isVideoPageUrl = (rawUrl) => {
 };
 
 export const loadSavedReelsMap = () => {
-  const raw = loadFromStorage(REELS_STORAGE_KEY, {});
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return {};
+  const currentRaw = loadFromStorage(REELS_STORAGE_KEY, null);
+  let merged = normalizeReelsMap(currentRaw);
+  let migrated = false;
+
+  // Backwards compatibility: migrate legacy localStorage keys if present
+  for (const legacyKey of LEGACY_REELS_KEYS) {
+    const legacyRaw = loadFromStorage(legacyKey, null);
+    if (legacyRaw && typeof legacyRaw === 'object' && !Array.isArray(legacyRaw) && Object.keys(legacyRaw).length > 0) {
+      merged = normalizeReelsMap({ ...legacyRaw, ...merged });
+      migrated = true;
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(legacyKey);
+      }
+    }
   }
-  return raw;
+
+  // Also persist if un-slugified keys were normalized
+  if (
+    migrated ||
+    (currentRaw &&
+      typeof currentRaw === 'object' &&
+      !Array.isArray(currentRaw) &&
+      Object.keys(currentRaw).some((k) => k !== normalizeExerciseSlug(k)))
+  ) {
+    saveToStorage(REELS_STORAGE_KEY, merged);
+  }
+
+  return merged;
 };
 
 const notifyReelsUpdated = () => {
@@ -102,7 +162,7 @@ export const addSavedReel = (exerciseName, rawUrl, customTitle = '') => {
     return { ok: false, error: parsed.error };
   }
 
-  const key = (exerciseName || GENERAL_REELS_KEY).trim() || GENERAL_REELS_KEY;
+  const key = normalizeExerciseSlug(exerciseName);
   const freshMap = loadSavedReelsMap();
   const currentList = Array.isArray(freshMap[key]) ? freshMap[key] : [];
 
@@ -157,7 +217,7 @@ export const addSavedReel = (exerciseName, rawUrl, customTitle = '') => {
 };
 
 export const deleteSavedReel = (exerciseName, linkId) => {
-  const key = (exerciseName || GENERAL_REELS_KEY).trim() || GENERAL_REELS_KEY;
+  const key = normalizeExerciseSlug(exerciseName);
   const freshMap = loadSavedReelsMap();
   const currentList = Array.isArray(freshMap[key]) ? freshMap[key] : [];
   const filteredList = currentList.filter((l) => l.id !== linkId);
@@ -218,7 +278,7 @@ export function useSavedReels() {
 
   const getForExercise = useCallback(
     (exerciseName) => {
-      const key = (exerciseName || GENERAL_REELS_KEY).trim() || GENERAL_REELS_KEY;
+      const key = normalizeExerciseSlug(exerciseName);
       return Array.isArray(linksMap[key]) ? linksMap[key] : [];
     },
     [linksMap]

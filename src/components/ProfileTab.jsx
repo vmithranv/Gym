@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
+import { loadSavedReelsMap, normalizeReelsMap, REELS_STORAGE_KEY, REELS_UPDATED_EVENT } from '../utils/reelStorage';
 import { updateUserDisplayName } from '../utils/authService';
 import { CLOUD_SYNCED_EVENT, LOCAL_DIRTY_EVENT, deleteAccountAndAllData, notifyLocalDataMutation } from '../utils/cloudSyncService';
 import { buildWhatsAppSupportUrl } from '../utils/whatsappService';
@@ -166,6 +167,11 @@ export default function ProfileTab({
         if (parsed.progression) saveToStorage('progression', parsed.progression);
         if (Array.isArray(parsed.weightHistory)) saveToStorage('weight_history', parsed.weightHistory);
         if (Array.isArray(parsed.workoutHistory)) saveToStorage('workout_history', parsed.workoutHistory);
+        const importedReels = parsed.savedReels || parsed.savedReelLinks;
+        if (importedReels && typeof importedReels === 'object') {
+          saveToStorage(REELS_STORAGE_KEY, normalizeReelsMap(importedReels));
+          window.dispatchEvent(new CustomEvent(REELS_UPDATED_EVENT));
+        }
         if (Array.isArray(parsed.cardioLogs)) saveToStorage('cardio_logs', parsed.cardioLogs);
         if (parsed.savedReelLinks && typeof parsed.savedReelLinks === 'object') {
           saveToStorage('saved_reel_links', parsed.savedReelLinks);
@@ -191,6 +197,7 @@ export default function ProfileTab({
     try {
       const dataBackup = {
         exportedAt: new Date().toISOString(),
+        savedReels: loadSavedReelsMap(),
         user: currentUser,
         profile: profile,
         routines: loadFromStorage('routines', []),

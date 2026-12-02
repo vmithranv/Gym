@@ -75,6 +75,9 @@ export default function SavedReelBookmarkBox({ exerciseName, defaultOpen = false
           <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-[#2D333B] text-slate-700 dark:text-slate-300 ml-0.5">
             {exerciseLinks.length}
           </span>
+          <span className="text-[10px] font-bold text-emerald-600 dark:text-[#A3E635] ml-1 hidden sm:inline">
+            ✓ Cloud Synced
+          </span>
         </button>
 
         <div className="flex items-center gap-1.5">
